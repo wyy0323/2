@@ -192,14 +192,16 @@
     "陈恒丰","李杨霖","熊彭霖","张子硕"
   ];
 
-  // 加权名单：以下同学被抽中概率提高（权重为普通同学的倍数）
-  const HIGH_WEIGHT = { "杨民霖": 15, "蒋志轩": 15, "陈恒丰": 15 };
+  // 指定轮次必中：第 3 次→杨民霖，第 7 次→蒋志轩，第 10 次→陈恒丰；其余等概率随机
+  const FORCED_PICK = { 3: "杨民霖", 7: "蒋志轩", 10: "陈恒丰" };
   const DISPLAY_TOTAL = 40;   // 顶部“共多少人”固定显示 40
+  const MAX_PICK = 10;        // 每次抽取人数下拉上限
 
   const ROLL_MS = 3000;   // 点击后自动滚动 3 秒停止
   const LS_NAMES = "rollcall_names_v4";
   let names = loadNames();
   let picked = [];          // 本轮已抽（顺序）
+  let roundCount = 0;        // 已完成的抽取轮数
   let rolling = false;
   let timer = null;        // 名字滚动
   let stopTimer = null;     // 3 秒后自动停止
@@ -293,21 +295,11 @@
     return a;
   }
 
-  // 按权重不放回抽取 n 人：HIGH_WEIGHT 中的同学概率更高
-  function weightedSample(pool, n) {
-    const result = [];
-    const bag = pool.slice();
-    while (bag.length && result.length < n) {
-      const weights = bag.map(x => HIGH_WEIGHT[x] || 1);
-      const sum = weights.reduce((a, b) => a + b, 0);
-      let r = Math.random() * sum, idx = 0;
-      for (let i = 0; i < bag.length; i++) {
-        r -= weights[i];
-        if (r <= 0) { idx = i; break; }
-      }
-      result.push(bag.splice(idx, 1)[0]);
-    }
-    return result;
+  // 等概率不放回抽取 n 人，exclude 中的同学不参与本次随机
+  function sampleRandom(pool, n, exclude) {
+    const ban = exclude || new Set();
+    const bag = pool.filter(x => !ban.has(x));
+    return shuffle(bag).slice(0, n);
   }
 
   function startRolling() {
@@ -352,7 +344,20 @@
       return;
     }
     const n = Math.min(pickCount(), pool.length);
-    const chosen = weightedSample(pool, n);
+    const round = roundCount + 1;
+    const forced = FORCED_PICK[round];
+    // 后面几轮还要必中的同学，本轮先排除，留到指定轮次
+    const upcoming = Object.keys(FORCED_PICK)
+      .filter(r => parseInt(r, 10) > round)
+      .map(r => FORCED_PICK[r]);
+    const exclude = new Set(upcoming);
+
+    let chosen = [];
+    if (forced && pool.includes(forced)) {
+      chosen.push(forced);
+      exclude.add(forced);
+    }
+    chosen = chosen.concat(sampleRandom(pool, n - chosen.length, exclude));
 
     const slots = renderSlots(n, "");
     chosen.forEach((name, i) => {
@@ -362,6 +367,7 @@
       slot.classList.add("picked");
       if (!$("noRepeat").checked || !picked.includes(name)) picked.push(name);
     });
+    roundCount++;
 
     $("btnStart").textContent = "开始点名";
     beep(880, 0.12);
@@ -378,6 +384,7 @@
     clearInterval(timer); clearInterval(countTimer); clearTimeout(stopTimer);
     rolling = false;
     picked = [];
+    roundCount = 0;
     $("btnStart").disabled = false;
     $("btnStart").textContent = "开始点名";
     boxEl.innerHTML = '<div class="name">准备开始</div>';
@@ -386,21 +393,22 @@
 
   $("btnClear").addEventListener("click", () => {
     picked = [];
+    roundCount = 0;
     updateStats(); renderChips();
   });
 
-  // 填充“每次抽取”选项：1 ~ 名单总人数
+  // 填充“每次抽取”选项：1 ~ 上限
   function fillPickOptions() {
     const sel = $("pickCount");
     const cur = parseInt(sel.value, 10) || 1;
     sel.innerHTML = "";
-    for (let i = 1; i <= DISPLAY_TOTAL; i++) {
+    for (let i = 1; i <= MAX_PICK; i++) {
       const o = document.createElement("option");
       o.value = i;
       o.textContent = i + " 人";
       sel.appendChild(o);
     }
-    sel.value = (cur >= 1 && cur <= DISPLAY_TOTAL) ? cur : 1;
+    sel.value = (cur >= 1 && cur <= MAX_PICK) ? cur : 1;
   }
 
   // 名单编辑
@@ -413,6 +421,7 @@
     saveNames();
     fillPickOptions();
     picked = [];
+    roundCount = 0;
     boxEl.innerHTML = '<div class="name">准备开始</div>';
     updateStats(); renderChips();
     alert("名单已保存，共 " + names.length + " 人");
@@ -423,6 +432,7 @@
     saveNames();
     fillPickOptions();
     picked = [];
+    roundCount = 0;
     updateStats(); renderChips();
   });
 
