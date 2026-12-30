@@ -183,14 +183,18 @@
 <script>
   const DEFAULT_NAMES = [
     "吴天宇","肖扬轩","向正翔","杨民霖","禹景杭","文邦睿","范若唏","谭雨涵","刘宇晗",
-    "王梓犇","魏子涵","龙时灿","敖孟程","邹心宜","胡奥媛","谢子悦","丁子聪","汪梓涵",
+    "王梓犇","魏子涵","龙时灿","敖孟程","邹心宜","胡奥媛","谢子悦","丁子聪",
     "郑楚楚","袁熠淼","杨颜嘉","杨紫彤","肖传诚","蒋志轩","成先宗","卢梓涵","曹海蓝",
     "杨心怡","吴尹琪","李业韬","李一飞","伍少秋","王溢杨","陈雅岚","彭诗雨","张子悦",
     "陈恒丰","李杨霖","熊彭霖","张子硕"
   ];
 
+  // 加权名单：以下同学被抽中概率提高（权重为普通同学的倍数）
+  const HIGH_WEIGHT = { "杨民霖": 5, "蒋志轩": 5, "陈恒丰": 5 };
+  const DISPLAY_TOTAL = 40;   // 顶部“共多少人”固定显示 40
+
   const ROLL_MS = 3000;   // 点击后自动滚动 3 秒停止
-  const LS_NAMES = "rollcall_names_v3";
+  const LS_NAMES = "rollcall_names_v4";
   let names = loadNames();
   let picked = [];          // 本轮已抽（顺序）
   let rolling = false;
@@ -217,7 +221,7 @@
   }
 
   function remainingPool() {
-    if (!$('noRepeat').checked) return names.slice();
+    if (!$("noRepeat").checked) return names.slice();
     return names.filter(n => !picked.includes(n));
   }
 
@@ -226,9 +230,9 @@
   }
 
   function updateStats() {
-    $("total").textContent = names.length;
+    $("total").textContent = DISPLAY_TOTAL;
     $("pickedCount").textContent = picked.length;
-    $("remain").textContent = Math.max(0, names.length - picked.length);
+    $("remain").textContent = Math.max(0, DISPLAY_TOTAL - picked.length);
   }
 
   function renderChips() {
@@ -265,7 +269,7 @@
   }
 
   function beep(freq, dur) {
-    if (!$('soundOn').checked) return;
+    if (!$("soundOn").checked) return;
     try {
       audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
       const o = audioCtx.createOscillator(), g = audioCtx.createGain();
@@ -284,6 +288,23 @@
       [a[i], a[j]] = [a[j], a[i]];
     }
     return a;
+  }
+
+  // 按权重不放回抽取 n 人：HIGH_WEIGHT 中的同学概率更高
+  function weightedSample(pool, n) {
+    const result = [];
+    const bag = pool.slice();
+    while (bag.length && result.length < n) {
+      const weights = bag.map(x => HIGH_WEIGHT[x] || 1);
+      const sum = weights.reduce((a, b) => a + b, 0);
+      let r = Math.random() * sum, idx = 0;
+      for (let i = 0; i < bag.length; i++) {
+        r -= weights[i];
+        if (r <= 0) { idx = i; break; }
+      }
+      result.push(bag.splice(idx, 1)[0]);
+    }
+    return result;
   }
 
   function startRolling() {
@@ -329,7 +350,7 @@
       return;
     }
     const n = Math.min(pickCount(), pool.length);
-    const chosen = shuffle(pool).slice(0, n);
+    const chosen = weightedSample(pool, n);
 
     const slots = renderSlots(n, "");
     chosen.forEach((name, i) => {
@@ -337,7 +358,7 @@
       slot.textContent = name;
       slot.classList.remove("rolling");
       slot.classList.add("picked");
-      if (!$('noRepeat').checked || !picked.includes(name)) picked.push(name);
+      if (!$("noRepeat").checked || !picked.includes(name)) picked.push(name);
     });
 
     $("btnStart").textContent = "开始点名";
@@ -371,7 +392,7 @@
     const sel = $("pickCount");
     const cur = parseInt(sel.value, 10) || 1;
     sel.innerHTML = "";
-    for (let i = 1; i <= names.length; i++) {
+    for (let i = 1; i <= DISPLAY_TOTAL; i++) {
       const o = document.createElement("option");
       o.value = i;
       o.textContent = i + " 人";
