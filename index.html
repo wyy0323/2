@@ -86,14 +86,18 @@
   .options { margin-top: 18px; display: flex; gap: 22px; justify-content: center; flex-wrap: wrap; align-items: center; font-size: 15px; color: var(--sub); }
   .options label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
   .options input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--primary); }
+  .options .opt-label { color: var(--sub); }
   .options select {
     font-family: inherit;
     font-size: 15px;
     border: 1px solid var(--line);
     border-radius: 10px;
     padding: 6px 10px;
+    min-width: 86px;
     color: var(--ink);
     background: #fff;
+    pointer-events: auto;
+    cursor: pointer;
   }
 
   .panel {
@@ -152,9 +156,8 @@
       <button class="btn-ghost" id="btnReset">重置本轮</button>
     </div>
     <div class="options">
-      <label>每次抽取
-        <select id="pickCount"></select>
-      </label>
+      <span class="opt-label">每次抽取</span>
+      <select id="pickCount" class="pc-select"></select>
       <label><input type="checkbox" id="noRepeat" checked> 本轮不重复抽取</label>
       <label><input type="checkbox" id="soundOn" checked> 抽取音效</label>
     </div>
@@ -397,7 +400,7 @@
       o.textContent = i + " 人";
       sel.appendChild(o);
     }
-    sel.value = Math.min(cur, names.length);
+    sel.value = (cur >= 1 && cur <= DISPLAY_TOTAL) ? cur : 1;
   }
 
   // 名单编辑
