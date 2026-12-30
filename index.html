@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>课堂点名器</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --bg: #f4f6fb;
+    --card: #ffffff;
+    --ink: #1f2937;
+    --sub: #6b7280;
+    --primary: #2563eb;
+    --primary-2: #1d4ed8;
+    --line: #e5e7eb;
+  }
+  body {
+    font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 16px 40px;
+  }
+  h1 { font-size: 26px; letter-spacing: 2px; margin-bottom: 4px; }
+  .stats { color: var(--sub); font-size: 15px; margin-bottom: 20px; }
+  .stats b { color: var(--primary); }
+
+  .stage {
+    width: 100%;
+    max-width: 860px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    box-shadow: 0 10px 30px rgba(31,41,55,.08);
+    padding: 40px 24px 32px;
+    text-align: center;
+  }
+  .name-box {
+    min-height: 180px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 18px 34px;
+    margin-bottom: 28px;
+  }
+  .name {
+    font-size: clamp(48px, 10vw, 84px);
+    font-weight: 800;
+    letter-spacing: 6px;
+    color: var(--ink);
+    transition: transform .1s;
+  }
+  .name.count-2 { font-size: clamp(38px, 7vw, 60px); }
+  .name.count-3 { font-size: clamp(30px, 5.5vw, 46px); }
+  .name.count-4, .name.count-5 { font-size: clamp(26px, 4.5vw, 38px); }
+  .name.count-many { font-size: clamp(18px, 2.6vw, 26px); letter-spacing: 2px; }
+  .name.rolling { color: var(--primary); opacity: .75; }
+  .name.picked { color: var(--primary-2); animation: pop .35s ease; }
+  @keyframes pop {
+    0% { transform: scale(.7); }
+    60% { transform: scale(1.12); }
+    100% { transform: scale(1); }
+  }
+  .buttons { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+  button {
+    font-family: inherit;
+    font-size: 18px;
+    font-weight: 600;
+    border: none;
+    border-radius: 14px;
+    padding: 14px 30px;
+    cursor: pointer;
+    transition: .15s;
+  }
+  .btn-main { background: var(--primary); color: #fff; min-width: 170px; }
+  .btn-main:hover { background: var(--primary-2); }
+  .btn-main:disabled { background: #93b4f5; cursor: not-allowed; }
+  .btn-ghost { background: #eef2ff; color: var(--primary); }
+  .btn-ghost:hover { background: #e0e9ff; }
+
+  .options { margin-top: 18px; display: flex; gap: 22px; justify-content: center; flex-wrap: wrap; align-items: center; font-size: 15px; color: var(--sub); }
+  .options label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+  .options input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--primary); }
+  .options select {
+    font-family: inherit;
+    font-size: 15px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 6px 10px;
+    color: var(--ink);
+    background: #fff;
+  }
+
+  .panel {
+    width: 100%;
+    max-width: 860px;
+    margin-top: 22px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding: 22px;
+  }
+  .panel-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  .panel-head h2 { font-size: 18px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 10px; }
+  .chip {
+    background: #f1f5f9;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 8px 14px;
+    font-size: 16px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .chip .idx { color: var(--sub); font-size: 13px; }
+  .chip.empty { color: var(--sub); background: transparent; border-style: dashed; }
+
+  details { margin-top: 22px; width: 100%; max-width: 860px; }
+  summary { cursor: pointer; font-size: 16px; color: var(--sub); user-select: none; }
+  .edit-box { margin-top: 14px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px; }
+  textarea {
+    width: 100%;
+    height: 180px;
+    resize: vertical;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 12px;
+    font-size: 15px;
+    font-family: inherit;
+    line-height: 1.7;
+    color: var(--ink);
+  }
+  .edit-actions { margin-top: 12px; display: flex; gap: 12px; justify-content: flex-end; }
+  .hint { font-size: 13px; color: var(--sub); margin-top: 8px; }
+</style>
+</head>
+<body>
+
+  <h1>课堂点名器</h1>
+  <div class="stats">共 <b id="total">0</b> 人 · 已抽 <b id="pickedCount">0</b> 人 · 剩余 <b id="remain">0</b> 人</div>
+
+  <div class="stage">
+    <div class="name-box" id="nameBox">
+      <div class="name" id="name">准备开始</div>
+    </div>
+    <div class="buttons">
+      <button class="btn-main" id="btnStart">开始点名</button>
+      <button class="btn-ghost" id="btnReset">重置本轮</button>
+    </div>
+    <div class="options">
+      <label>每次抽取
+        <select id="pickCount"></select>
+      </label>
+      <label><input type="checkbox" id="noRepeat" checked> 本轮不重复抽取</label>
+      <label><input type="checkbox" id="soundOn" checked> 抽取音效</label>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <h2>本轮已抽名单</h2>
+      <button class="btn-ghost" id="btnClear" style="padding:8px 16px;font-size:14px;">清空记录</button>
+    </div>
+    <div class="chips" id="chips"></div>
+  </div>
+
+  <details>
+    <summary>✎ 编辑名单（每行一个名字，保存后生效）</summary>
+    <div class="edit-box">
+      <textarea id="nameEditor" spellcheck="false"></textarea>
+      <div class="hint">若个别姓名手写识别有误，可在此直接修改；修改会自动保存在本浏览器。</div>
+      <div class="edit-actions">
+        <button class="btn-ghost" id="btnRestore">恢复默认名单</button>
+        <button class="btn-main" id="btnSaveNames" style="padding:10px 22px;font-size:15px;">保存名单</button>
+      </div>
+    </div>
+  </details>
+
+<script>
+  const DEFAULT_NAMES = [
+    "吴天宇","肖扬轩","向正翔","杨民霖","禹景杭","文邦睿","范若唏","谭雨涵","刘宇晗",
+    "王梓犇","魏子涵","龙时灿","敖孟程","邹心宜","胡奥媛","谢子悦","丁子聪","汪梓涵",
+    "郑楚楚","袁熠淼","杨颜嘉","杨紫彤","肖传诚","蒋志轩","成先宗","卢梓涵","曹海蓝",
+    "杨心怡","吴尹琪","李业韬","李一飞","伍少秋","王溢杨","陈雅岚","彭诗雨","张子悦",
+    "陈恒丰","李杨霖","熊彭霖","张子硕"
+  ];
+
+  const ROLL_MS = 3000;   // 点击后自动滚动 3 秒停止
+  const LS_NAMES = "rollcall_names_v3";
+  let names = loadNames();
+  let picked = [];          // 本轮已抽（顺序）
+  let rolling = false;
+  let timer = null;        // 名字滚动
+  let stopTimer = null;     // 3 秒后自动停止
+  let countTimer = null;    // 倒计时显示
+  let audioCtx = null;
+
+  const $ = id => document.getElementById(id);
+  const boxEl = $("nameBox"), chipsEl = $("chips");
+
+  function loadNames() {
+    try {
+      const raw = localStorage.getItem(LS_NAMES);
+      if (raw) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr) && arr.length) return arr;
+      }
+    } catch(e) {}
+    return DEFAULT_NAMES.slice();
+  }
+  function saveNames() {
+    localStorage.setItem(LS_NAMES, JSON.stringify(names));
+  }
+
+  function remainingPool() {
+    if (!$('noRepeat').checked) return names.slice();
+    return names.filter(n => !picked.includes(n));
+  }
+
+  function pickCount() {
+    return Math.max(1, parseInt($("pickCount").value, 10) || 1);
+  }
+
+  function updateStats() {
+    $("total").textContent = names.length;
+    $("pickedCount").textContent = picked.length;
+    $("remain").textContent = Math.max(0, names.length - picked.length);
+  }
+
+  function renderChips() {
+    chipsEl.innerHTML = "";
+    if (picked.length === 0) {
+      chipsEl.innerHTML = '<div class="chip empty">暂无，点击“开始点名”抽取同学</div>';
+      return;
+    }
+    picked.forEach((n, i) => {
+      const c = document.createElement("div");
+      c.className = "chip";
+      c.innerHTML = `<span class="idx">${i+1}</span><span>${n}</span>`;
+      chipsEl.appendChild(c);
+    });
+  }
+
+  // 渲染 n 个名字槽位，返回槽位元素数组
+  function renderSlots(n, text) {
+    boxEl.innerHTML = "";
+    let cls = "name";
+    if (n === 2) cls += " count-2";
+    else if (n === 3) cls += " count-3";
+    else if (n <= 5) cls += " count-4";
+    else cls += " count-many";
+    const slots = [];
+    for (let i = 0; i < n; i++) {
+      const d = document.createElement("div");
+      d.className = cls;
+      d.textContent = text;
+      boxEl.appendChild(d);
+      slots.push(d);
+    }
+    return slots;
+  }
+
+  function beep(freq, dur) {
+    if (!$('soundOn').checked) return;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = "sine"; o.frequency.value = freq;
+      g.gain.setValueAtTime(0.18, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(); o.stop(audioCtx.currentTime + dur);
+    } catch(e) {}
+  }
+
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function startRolling() {
+    let pool = remainingPool();
+    if (pool.length === 0) {
+      boxEl.innerHTML = '<div class="name">本轮已抽完</div>';
+      return;
+    }
+    const n = Math.min(pickCount(), pool.length);
+    rolling = true;
+    $("btnStart").disabled = true;
+    const slots = renderSlots(n, "?");
+    slots.forEach(s => s.classList.add("rolling"));
+
+    timer = setInterval(() => {
+      slots.forEach(s => {
+        s.textContent = pool[Math.floor(Math.random() * pool.length)];
+      });
+    }, 60);
+
+    // 3 秒倒计时
+    let sec = Math.ceil(ROLL_MS / 1000);
+    $("btnStart").textContent = "点名中 " + sec + "s";
+    countTimer = setInterval(() => {
+      sec--;
+      if (sec > 0) $("btnStart").textContent = "点名中 " + sec + "s";
+    }, 1000);
+
+    stopTimer = setTimeout(stopRolling, ROLL_MS);
+  }
+
+  function stopRolling() {
+    clearInterval(timer);
+    clearInterval(countTimer);
+    clearTimeout(stopTimer);
+    rolling = false;
+    $("btnStart").disabled = false;
+
+    const pool = remainingPool();
+    if (pool.length === 0) {
+      boxEl.innerHTML = '<div class="name">本轮已抽完</div>';
+      $("btnStart").textContent = "开始点名";
+      return;
+    }
+    const n = Math.min(pickCount(), pool.length);
+    const chosen = shuffle(pool).slice(0, n);
+
+    const slots = renderSlots(n, "");
+    chosen.forEach((name, i) => {
+      const slot = slots[i];
+      slot.textContent = name;
+      slot.classList.remove("rolling");
+      slot.classList.add("picked");
+      if (!$('noRepeat').checked || !picked.includes(name)) picked.push(name);
+    });
+
+    $("btnStart").textContent = "开始点名";
+    beep(880, 0.12);
+    setTimeout(() => beep(1175, 0.18), 120);
+    updateStats();
+    renderChips();
+  }
+
+  $("btnStart").addEventListener("click", () => {
+    if (!rolling) startRolling();
+  });
+
+  $("btnReset").addEventListener("click", () => {
+    clearInterval(timer); clearInterval(countTimer); clearTimeout(stopTimer);
+    rolling = false;
+    picked = [];
+    $("btnStart").disabled = false;
+    $("btnStart").textContent = "开始点名";
+    boxEl.innerHTML = '<div class="name">准备开始</div>';
+    updateStats(); renderChips();
+  });
+
+  $("btnClear").addEventListener("click", () => {
+    picked = [];
+    updateStats(); renderChips();
+  });
+
+  // 填充“每次抽取”选项：1 ~ 名单总人数
+  function fillPickOptions() {
+    const sel = $("pickCount");
+    const cur = parseInt(sel.value, 10) || 1;
+    sel.innerHTML = "";
+    for (let i = 1; i <= names.length; i++) {
+      const o = document.createElement("option");
+      o.value = i;
+      o.textContent = i + " 人";
+      sel.appendChild(o);
+    }
+    sel.value = Math.min(cur, names.length);
+  }
+
+  // 名单编辑
+  $("nameEditor").value = names.join("\n");
+  $("btnSaveNames").addEventListener("click", () => {
+    const arr = $("nameEditor").value.split(/\n+/)
+      .map(s => s.trim()).filter(Boolean);
+    if (arr.length === 0) { alert("名单不能为空"); return; }
+    names = arr;
+    saveNames();
+    fillPickOptions();
+    picked = [];
+    boxEl.innerHTML = '<div class="name">准备开始</div>';
+    updateStats(); renderChips();
+    alert("名单已保存，共 " + names.length + " 人");
+  });
+  $("btnRestore").addEventListener("click", () => {
+    names = DEFAULT_NAMES.slice();
+    $("nameEditor").value = names.join("\n");
+    saveNames();
+    fillPickOptions();
+    picked = [];
+    updateStats(); renderChips();
+  });
+
+  // 空格快捷开始
+  document.addEventListener("keydown", e => {
+    if (e.code === "Space" && document.activeElement.tagName !== "TEXTAREA") {
+      e.preventDefault();
+      if (!rolling) startRolling();
+    }
+  });
+
+  fillPickOptions();
+  updateStats();
+  renderChips();
+</script>
+</body>
+</html>
